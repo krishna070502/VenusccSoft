@@ -1447,6 +1447,7 @@ function aggregate(list){
       b.g+=p.grams; b.amount+=p.amount; b.concession+=p.concession;
     });
     a.revenue+=c.revenue; a.cogs+=c.cogs;
+    a.feedAmt=(a.feedAmt||0)+(c.feedAmt||0); a.wasteMeatAmt=(a.wasteMeatAmt||0)+(c.wasteMeatAmt||0);
     a.buyBirds+=c.buyBirds; a.buyWtG+=c.buyWtG; a.buyAmt+=c.buyAmt;
     a.dressed+=num(e.dressedCount); a.dressedWtG+=num(e.dressedWtG); a.meatG+=num(e.actualMeatG);
     a.expMeatG+=c.expectedMeatG; a.wasteG+=c.wasteMeatG; a.bonusG+=c.bonusG; a.shortG+=c.shortG;
@@ -1520,7 +1521,9 @@ function withLabour(a,codes,from,to){
   a.labour=l.wages; a.advances=l.advances; a.other=l.other;
   a.manDays=l.manDays; a.paidOut=l.paid;
   a.overheads=overheadsFor(codes,monthsInRange(from,to),from,to,cat).total;
-  a.beforeOverheads=a.revenue-a.cogs-a.labour-a.other;
+  /* feed bought is a cost and waste meat sold is income — the per-entry
+     net profit counts both, so the Dashboard must too or the two disagree */
+  a.beforeOverheads=a.revenue-a.cogs-a.labour-a.other-(a.feedAmt||0)+(a.wasteMeatAmt||0);
   /* advances are cash, not cost; overheads are a real cost */
   a.net=a.beforeOverheads-a.overheads;
   a.margin=a.revenue>0?(a.net/a.revenue)*100:0;

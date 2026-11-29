@@ -34,6 +34,7 @@ DEFAULT_SETTINGS = {"waste_broiler": "31", "waste_parents": "21",
 # The browser widens the window on demand rather than being handed everything.
 BOOTSTRAP_DAYS = 120
 MAX_PAGE = 1000
+BOOTSTRAP_CAP = 20000
 DEFAULT_PAGE_SIZE = 200
 
 
@@ -996,7 +997,12 @@ def bootstrap():
     total_entries = q.count()
     q = entries_query(q)
     q = q.filter(DailyEntry.business_date >= win_from)
-    entries = q.order_by(DailyEntry.business_date.desc()).limit(MAX_PAGE).all()
+    # The Dashboard adds up whatever is in memory, so a cap that cuts rows off
+    # silently under-counts costs (October's labour/shop expenses went missing
+    # that way once 6 branches x 120 days passed 1000 rows). Use a cap that a
+    # real window never reaches, and tell the client if it still does.
+    entries = q.order_by(DailyEntry.business_date.desc()).limit(BOOTSTRAP_CAP).all()
+    truncated = len(entries) >= BOOTSTRAP_CAP
 
     # Explicit joinedload on every one of these — to_dict() below reads
     # .branch (and, for DayClose, .declared_by/.verified_by too) on every
@@ -1010,7 +1016,8 @@ def bootstrap():
     ledger = (LabourLedger.query.options(joinedload(LabourLedger.branch))
               .filter(LabourLedger.branch_id.in_(bids),
                       LabourLedger.entry_date >= win_from)
-              .order_by(LabourLedger.entry_date.desc()).limit(MAX_PAGE).all()) if bids else []
+              .order_by(LabourLedger.entry_date.desc()).limit(BOOTSTRAP_CAP).all()) if bids else []
+    truncated = truncated or len(ledger) >= BOOTSTRAP_CAP
     customers, cust_totals = customers_payload(bids)
     receipts = (CustomerPayment.query.options(joinedload(CustomerPayment.branch))
                 .filter(CustomerPayment.branch_id.in_(bids))
@@ -1045,7 +1052,7 @@ def bootstrap():
     # eager loading was applied here either, so every row used to cost an
     # extra query apiece for .branch and .created_by once the identity map
     # ran cold (see Overhead.to_dict()).
-    overheads = oq.order_by(Overhead.period_month.desc()).limit(MAX_PAGE).all()
+    overheads = oq.order_by(Overhead.period_month.desc()).limit(BOOTSTRAP_CAP).all()
 
     payload = {
         "user": g.user.to_dict(),
@@ -1058,7 +1065,7 @@ def bootstrap():
         "entries": entry_list_payload(entries, settings),
         "window": {"from": win_from.isoformat(), "to": date.today().isoformat(),
                    "days": window_days, "loaded": len(entries),
-                   "total": total_entries},
+                   "total": total_entries, "truncated": truncated},
         "workers": [w.to_dict() for w in workers],
         "ledger": [l.to_dict() for l in ledger],
         "overheads": [o.to_dict() for o in overheads],
