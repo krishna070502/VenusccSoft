@@ -1663,6 +1663,46 @@ function renderHotelPanel(a){
    see the note printed on the card itself. Carrying forward less than the
    real physical remainder just to "book" the bonus separately would create
    the exact same kind of drift a stale opening-meat figure already can. */
+/* One row per branch: bonus meat value minus meat shortfall value minus live
+   bird weight shortage value. Always every branch the user can see (not just
+   the one picked in the scope toggle) — the point is to compare them side by
+   side. Uses the same date range / category filter as the rest of the
+   Dashboard. Dashboard is super-admin only, so no extra gate is needed. */
+function renderBonusShortageByBranch(){
+  if(!$('bsBody')) return;
+  var r=dashRange(), codes=myBranches();
+  var tot={bonusG:0,bonusValue:0,meatShort:0,liveShort:0,net:0};
+  var rows=codes.map(function(code){
+    var t={bonusG:0,bonusValue:0,meatShort:0,liveShort:0};
+    S.entries.forEach(function(e){
+      if(e.status!=='approved'||e.branch!==code) return;
+      if(S.dashCat!=='all'&&e.category!==S.dashCat) return;
+      var d=dOf(e.datetime); if(d<r.from||d>r.to) return;
+      var c=calc(e);
+      t.bonusG+=c.bonusG; t.bonusValue+=c.bonusValue;
+      t.meatShort+=c.meatDeficitValue; t.liveShort+=c.liveShortValue;
+    });
+    t.net=t.bonusValue-t.meatShort-t.liveShort;
+    Object.keys(tot).forEach(function(k){ tot[k]+=t[k]; });
+    var cls=t.net<0?'text-rose-600':'text-emerald-700';
+    return '<tr class="rowhover"><td class="px-4 py-2.5 font-semibold">'+esc(S.branches[code]||code)+'</td>'+
+      '<td class="px-4 py-2.5 text-right num">'+fmtW(t.bonusG)+'</td>'+
+      '<td class="px-4 py-2.5 text-right num text-emerald-700">+'+money0(t.bonusValue)+'</td>'+
+      '<td class="px-4 py-2.5 text-right num text-rose-600">'+(t.meatShort?'−':'')+money0(t.meatShort)+'</td>'+
+      '<td class="px-4 py-2.5 text-right num text-rose-600">'+(t.liveShort?'−':'')+money0(t.liveShort)+'</td>'+
+      '<td class="px-4 py-2.5 text-right num font-bold '+cls+'">'+(t.net<0?'−':'+')+money0(Math.abs(t.net))+'</td></tr>';
+  });
+  $('bsBody').innerHTML=rows.join('')||'<tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">No branches.</td></tr>';
+  var tc=tot.net<0?'text-rose-600':'text-emerald-700';
+  $('bsFoot').innerHTML='<tr><td class="px-4 py-2.5">All branches</td>'+
+    '<td class="px-4 py-2.5 text-right num">'+fmtW(tot.bonusG)+'</td>'+
+    '<td class="px-4 py-2.5 text-right num text-emerald-700">+'+money0(tot.bonusValue)+'</td>'+
+    '<td class="px-4 py-2.5 text-right num text-rose-600">'+(tot.meatShort?'−':'')+money0(tot.meatShort)+'</td>'+
+    '<td class="px-4 py-2.5 text-right num text-rose-600">'+(tot.liveShort?'−':'')+money0(tot.liveShort)+'</td>'+
+    '<td class="px-4 py-2.5 text-right num '+tc+'">'+(tot.net<0?'−':'+')+money0(Math.abs(tot.net))+'</td></tr>';
+  $('bsNote').textContent=r.from+' → '+r.to;
+}
+
 function renderBonusMeatReport(list){
   if(!$('bmBody')) return;
   var rows=list.map(function(e){
@@ -1858,6 +1898,7 @@ function renderDashboard(){
   $('kExpYield').textContent=S.dashCat==='parents'?(100-num(S.settings.wasteParents)):(100-num(S.settings.wasteBroiler));
   $('kWaste').textContent=fmtW(a.wasteG);
   renderHotelPanel(a);
+  renderBonusShortageByBranch();
   renderBonusMeatReport(list);
   renderMeatShortfallReport(list);
   renderLiveShortReport(list);
@@ -2141,6 +2182,38 @@ function costingPanel(e,c){
 }
 
 
+/* Supplier purchase bills uploaded with the day's entry, shown beside the
+   approval so the admin can check them against the rates being entered.
+   Images are fetched one by one (see purchase_bill() server-side) rather
+   than riding along with every entry in the list. */
+function billsCard(e){
+  var ps=(e.purchases||[]).filter(function(p){return p.kind!=='return';});
+  if(!ps.length) return '';
+  var missing=ps.filter(function(p){return !p.hasBill;}).length;
+  return '<div class="card p-4 border-2 '+(missing?'border-amber-300':'border-slate-200')+'">'+
+    '<h4 class="font-bold text-xs uppercase tracking-wider text-slate-600 mb-2"><i class="fa-solid fa-file-invoice mr-1"></i>Purchase bills '+
+    (missing?'<span class="text-amber-700">('+missing+' purchase(s) have no bill photo)</span>':'<span class="text-emerald-700">(all attached)</span>')+'</h4>'+
+    '<div class="flex flex-wrap gap-3" id="rvBills">'+ps.map(function(p,i){
+      return p.hasBill
+        ? '<figure class="text-center"><div data-rvbill="'+p.id+'" class="h-28 w-28 rounded-lg border-2 border-slate-200 bg-slate-100 flex items-center justify-center text-slate-400 text-xs cursor-zoom-in">loading…</div>'+
+          '<figcaption class="text-[11px] text-slate-500 mt-1 max-w-[7rem] truncate">'+esc(p.supplier||'Purchase '+(i+1))+'</figcaption></figure>'
+        : '<figure class="text-center"><div class="h-28 w-28 rounded-lg border-2 border-dashed border-amber-300 flex items-center justify-center text-amber-600 text-xs">no bill</div>'+
+          '<figcaption class="text-[11px] text-slate-500 mt-1 max-w-[7rem] truncate">'+esc(p.supplier||'Purchase '+(i+1))+'</figcaption></figure>';
+    }).join('')+'</div></div>';
+}
+function loadReviewBills(e){
+  (e.purchases||[]).forEach(function(p){
+    if(!p.hasBill) return;
+    api('GET','/purchases/'+p.id+'/bill').then(function(d){
+      var el=document.querySelector('[data-rvbill="'+p.id+'"]'); if(!el||!d||!d.billPhoto) return;
+      el.innerHTML='<img src="'+d.billPhoto+'" alt="Purchase bill" class="h-full w-full object-cover rounded-md" />';
+      el.onclick=function(){ $('lightboxImg').src=d.billPhoto; $('lightbox').classList.remove('hidden'); };
+    }).catch(function(){
+      var el=document.querySelector('[data-rvbill="'+p.id+'"]'); if(el) el.textContent='unavailable';
+    });
+  });
+}
+
 function openReview(id){
   var e=S.entries.filter(function(x){return x.id===id;})[0]; if(!e) return;
   // The #reviewBody 'input' listener (registered ONCE, in wire() — see
@@ -2201,7 +2274,10 @@ function openReview(id){
     (e.notes?'<div class="card p-4"><h4 class="font-bold text-xs uppercase tracking-wider text-slate-600 mb-1">Remarks</h4><p class="text-sm">'+esc(e.notes)+'</p></div>':'')+
     (e.explanation?'<div class="card p-4 bg-amber-50 border-amber-200"><h4 class="font-bold text-xs uppercase tracking-wider text-amber-800 mb-1">Supervisor explanation</h4><p class="text-sm text-amber-900">'+esc(e.explanation)+'</p></div>':'')+
     (e.rejectReason?'<div class="card p-4 bg-rose-50 border-rose-200"><h4 class="font-bold text-xs uppercase tracking-wider text-rose-800 mb-1">Admin reason for return</h4><p class="text-sm text-rose-900">'+esc(e.rejectReason)+'</p></div>':'')+
-    '<div class="card p-4"><h4 class="font-bold text-xs uppercase tracking-wider text-slate-600 mb-2">Mortality photos '+(num(e.mortCount)>0?'<span class="text-rose-600">(verify before approving)</span>':'')+'</h4><div class="flex flex-wrap gap-3">'+(photos||'<p class="text-xs text-slate-400 italic">No photos.</p>')+'</div></div>';
+    '<div class="card p-4"><h4 class="font-bold text-xs uppercase tracking-wider text-slate-600 mb-2">Mortality photos '+(num(e.mortCount)>0?'<span class="text-rose-600">(verify before approving)</span>':'')+'</h4><div class="flex flex-wrap gap-3">'+(photos||'<p class="text-xs text-slate-400 italic">No photos.</p>')+'</div></div>'+
+    billsCard(e);
+
+  loadReviewBills(e);
 
   var foot='';
   if(isAdmin()&&(e.status==='pending'||e.status==='rejected')){

@@ -2182,7 +2182,7 @@ def test_scale():
          lambda: ADMIN.get("/api/entries?page=2&pageSize=10").get_json()["rows"][0]["id"]
                  != body["rows"][0]["id"])
     case("Paging", "An absurd page size is capped, not obeyed", "pageSize=99999", True,
-         lambda: ADMIN.get("/api/entries?page=1&pageSize=99999").get_json()["pageSize"] <= 1000)
+         lambda: ADMIN.get("/api/entries?page=1&pageSize=99999").get_json()["pageSize"] <= 20000)
     case("Paging", "A junk page number is a 422, not a crash", "page=abc", 422,
          lambda: ADMIN.get("/api/entries?page=abc").status_code)
     case("Paging", "Without paging params the old bare-list shape is kept",

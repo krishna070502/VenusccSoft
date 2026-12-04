@@ -33,7 +33,7 @@ DEFAULT_SETTINGS = {"waste_broiler": "31", "waste_parents": "21",
 # How much history the first load pulls, and the ceiling on any one page.
 # The browser widens the window on demand rather than being handed everything.
 BOOTSTRAP_DAYS = 120
-MAX_PAGE = 1000
+MAX_PAGE = 20000          # hard ceiling for any list endpoint (was 1000)
 BOOTSTRAP_CAP = 20000
 DEFAULT_PAGE_SIZE = 200
 
@@ -1021,7 +1021,7 @@ def bootstrap():
     customers, cust_totals = customers_payload(bids)
     receipts = (CustomerPayment.query.options(joinedload(CustomerPayment.branch))
                 .filter(CustomerPayment.branch_id.in_(bids))
-                .order_by(CustomerPayment.pay_date.desc()).limit(2000).all()) if bids else []
+                .order_by(CustomerPayment.pay_date.desc()).limit(BOOTSTRAP_CAP).all()) if bids else []
     # Admin billing adjustments, windowed the same as entries/ledger — the
     # Dashboard needs these per business_date to fold into that day's revenue
     # and P&L (see aggregate() in app.js), the same way it already folds in
@@ -2221,7 +2221,7 @@ def list_open_purchases():
             .filter(DailyEntry.branch_id == branch.id,
                     DailyEntry.business_date >= since,
                     Purchase.kind == "buy")
-            .order_by(DailyEntry.business_date.desc()).limit(200).all())
+            .order_by(DailyEntry.business_date.desc()).limit(5000).all())
     returns = (Purchase.query.join(DailyEntry, Purchase.entry_id == DailyEntry.id)
                .filter(DailyEntry.branch_id == branch.id, Purchase.kind == "return").all())
 

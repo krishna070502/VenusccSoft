@@ -315,6 +315,30 @@
       </div>
     </div>
 
+    <!-- NET BONUS vs SHORTAGE per branch (super admin only — the dashboard as a whole already is) -->
+    <div class="card overflow-hidden mb-5" id="bsCard">
+      <div class="px-5 py-3 bg-slate-100 flex flex-wrap items-end gap-3">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-scale-balanced text-emerald-600"></i>
+          <h3 class="font-bold text-slate-700 text-sm uppercase tracking-wide">Bonus meat vs shortage &mdash; every branch</h3>
+          <span class="text-xs text-slate-400" id="bsNote"></span>
+        </div>
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-sm">
+        <thead><tr class="text-left text-slate-500 border-b border-slate-200">
+          <th class="px-4 py-2.5 font-bold text-xs uppercase">Branch</th>
+          <th class="px-4 py-2.5 font-bold text-xs uppercase text-right">Bonus meat</th>
+          <th class="px-4 py-2.5 font-bold text-xs uppercase text-right">Bonus value (+)</th>
+          <th class="px-4 py-2.5 font-bold text-xs uppercase text-right">Meat shortfall (&minus;)</th>
+          <th class="px-4 py-2.5 font-bold text-xs uppercase text-right">Live shortage (&minus;)</th>
+          <th class="px-4 py-2.5 font-bold text-xs uppercase text-right">Net (bonus &minus; shortage)</th>
+        </tr></thead>
+        <tbody id="bsBody" class="divide-y divide-slate-100"></tbody>
+        <tfoot id="bsFoot" class="bg-slate-50 font-bold"></tfoot>
+      </table></div>
+      <p class="px-5 py-2 text-[11px] text-slate-400">Net = bonus meat value &minus; meat shortfall value &minus; live bird weight shortage value, for the selected dates and category. Informational &mdash; already reflected in stock and profit.</p>
+    </div>
+
     <!-- BONUS MEAT (admin only — dashboard as a whole already is) -->
     <div class="card overflow-hidden mb-5">
       <div class="px-5 py-3 bg-slate-100 flex flex-wrap items-end gap-3">
